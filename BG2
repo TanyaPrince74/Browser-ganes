@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Step-by-Step Word Guess — Quiz Game</title>
+  <style>
+    :root{
+      --bg1:#050816; --bg2:#071b2f;
+      --panel:rgba(255,255,255,0.04);
+      --panel2:rgba(0,0,0,0.25);
+      --stroke:rgba(255,255,255,0.08);
+      --muted:#9fb2c8;
+      --text:#eaf2ff;
+      --accent:#7cf7c8;
+      --accent2:#7aa8ff;
+      --warn:#ffd06b;
+      --bad:#ff6b7a;
+      --good:#7cf7c8;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 15% 20%, rgba(122,168,255,0.22), transparent 60%),
+        radial-gradient(900px 700px at 80% 30%, rgba(124,247,200,0.16), transparent 55%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      display:flex; align-items:center; justify-content:center;
+      overflow-x:hidden;
+    }
+
+    /* subtle animated sheen */
+    .sheen{
+      position:fixed; inset:-40vh -40vw; pointer-events:none;
+      background: conic-gradient(from 200deg, rgba(255,255,255,0.08), transparent 30%, rgba(255,255,255,0.05), transparent 65%, rgba(255,255,255,0.07));
+      filter: blur(24px);
+      animation: drift 18s linear infinite;
+      opacity:.35;
+    }
+    @keyframes drift{from{transform:translate3d(-2%, -1%, 0) rotate(0deg)}to{transform:translate3d(2%, 1%, 0) rotate(360deg)}}
+
+    .wrap{
+      width:980px; max-width:96vw;
+      padding:18px;
+      border-radius:16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 18px 60px rgba(0,0,0,0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:18px;margin:0;letter-spacing:.2px}
+    .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+    .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{
+      background: linear-gradient(180deg, rgba(124,247,200,1), rgba(124,247,200,0.84));
+      border:none; padding:9px 12px; border-radius:10px;
+      color:#042022; font-weight:800; cursor:pointer;
+      box-shadow: 0 10px 26px rgba(124,247,200,0.14);
+    }
+    .small{
+      background: rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.10);
+      padding:8px 10px; border-radius:10px;
+      color:var(--text); cursor:pointer;
+    }
+    .small:hover{border-color: rgba(124,247,200,0.35)}
+
+    main{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:14px}
+
+    .game,.side{
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.12));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .game{padding:16px;min-height:420px;position:relative;overflow:hidden}
+    .game::before{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(600px 300px at 20% 10%, rgba(124,247,200,0.18), transparent 60%),
+                  radial-gradient(520px 360px at 85% 30%, rgba(122,168,255,0.16), transparent 55%);
+      pointer-events:none;
+    }
+
+    .side{padding:16px}
+
+    .hud{display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:relative;z-index:1}
+    .pill{
+      background: rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.08);
+      padding:7px 10px;
+      border-radius:999px;
+      color:var(--muted);
+      font-size:13px;
+      display:flex; gap:8px; align-items:center;
+    }
+    .pill b{color:var(--text);font-weight:800}
+
+    .bar{
+      width:140px; height:8px; border-radius:999px;
+      background: rgba(255,255,255,0.06);
+      overflow:hidden; border:1px solid rgba(255,255,255,0.08);
+    }
+    .bar > i{display:block;height:100%;width:50%;background: linear-gradient(90deg, var(--accent2), var(--accent));border-radius:999px}
+
+    .word{
+      font-size:34px;
+      letter-spacing:10px;
+      text-align:center;
+      margin:26px 0 18px;
+      position:relative; z-index:1;
+      text-shadow: 0 8px 26px rgba(0,0,0,0.6);
+    }
+    .tiles{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center}
+    .tile{
+      width:40px; height:56px;
+      display:flex;align-items:center;justify-content:center;
+      border-radius:12px;
+      background: rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.09);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      position:relative;
+    }
+    .tile::after{
+      content:"";
+      position:absolute; inset:-1px;
+      border-radius:12px;
+      background: radial-gradient(circle at 30% 30%, rgba(124,247,200,0.12), transparent 60%);
+      pointer-events:none;
+      opacity:.9;
+    }
+    .tile span{position:relative;z-index:1;font-weight:900}
+    .tile.hidden span{opacity:.0}
+
+    .hint{
+      font-size:14px; color:var(--muted);
+      min-height:56px;
+      padding:10px 12px;
+      border-radius:12px;
+      background: rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      position:relative; z-index:1;
+    }
+
+    .row{display:flex;gap:10px;align-items:center;position:relative;z-index:1}
+    input[type=text]{
+      width:100%; padding:12px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(0,0,0,0.15);
+      color:var(--text);
+      outline:none;
+    }
+    input[type=text]:focus{border-color: rgba(124,247,200,0.45); box-shadow: 0 0 0 4px rgba(124,247,200,0.10)}
+
+    .log{
+      font-size:13px; color:var(--muted);
+      max-height:220px; overflow:auto;
+      padding:10px; border-radius:12px;
+      background: rgba(0,0,0,0.18);
+      border:1px solid rgba(255,255,255,0.06);
+      position:relative; z-index:1;
+    }
+    .log div{padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+    .log div:last-child{border-bottom:none}
+
+    .side h3{margin:0 0 8px;font-size:16px}
+    .side .hint{min-height:auto}
+
+    .steps{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+    .step-btn{
+      display:flex;justify-content:space-between;align-items:center;
+      padding:10px 12px;border-radius:12px;
+      border:1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      color:var(--text); cursor:pointer;
+      transition: transform .08s ease, border-color .2s ease, opacity .2s ease;
+    }
+    .step-btn:hover{transform: translateY(-1px);border-color: rgba(124,247,200,0.35)}
+    .step-btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+    .tag{font-size:12px;color:var(--muted)}
+
+    .scoreRules{
+      margin-top:12px;
+      padding:10px 12px;
+      border-radius:12px;
+      background: rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      color:var(--muted);
+      font-size:12.5px;
+      line-height:1.4;
+    }
+
+    .toast{
+      position:absolute; left:50%; top:16px; transform:translateX(-50%);
+      background: rgba(0,0,0,0.35);
+      border:1px solid rgba(255,255,255,0.10);
+      padding:8px 12px; border-radius:999px;
+      color:var(--text);
+      font-size:13px;
+      opacity:0; pointer-events:none;
+      transition: opacity .25s ease, transform .25s ease;
+      z-index:3;
+      backdrop-filter: blur(6px);
+    }
+    .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media (max-width:980px){main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="sheen" aria-hidden="true"></div>
+
+  <div class="wrap" role="application" aria-label="Step-by-Step Word Guess Game">
+    <header>
+      <div>
+        <h1>Step-by-Step Word Guess — Quiz</h1>
+        <div class="sub">A real skill quiz: manage attempts + limited hint tokens + scoring tradeoffs.</div>
+      </div>
+      <div class="controls">
+        <button id="newBtn" class="btn">New Word</button>
+        <button id="resetBtn" class="small">Reset Round</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="game">
+        <div class="toast" id="toast"></div>
+
+        <div class="hud">
+          <div class="pill">Score: <b id="score">0</b></div>
+          <div class="pill">Streak: <b id="streak">0</b></div>
+          <div class="pill">Attempts: <b id="attempts">5</b></div>
+          <div class="pill">Hint Tokens: <b id="tokens">3</b></div>
+          <div class="pill" title="Round progress (attempts remaining)">
+            <span class="tag">Pressure</span>
+            <span class="bar"><i id="pressureBar"></i></span>
+          </div>
+        </div>
+
+        <div class="word" id="wordDisplay" aria-label="Hidden word display"></div>
+
+        <div class="row">
+          <input id="guessInput" type="text" placeholder="Type your guess (full word)" aria-label="Type full word" />
+          <button id="guessBtn" class="btn">Guess</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button id="letterBtn" class="small">Guess Letter</button>
+          <input id="letterInput" type="text" maxlength="1" placeholder="a" aria-label="Type a letter" style="width:64px;text-align:center" />
+          <div style="margin-left:auto;color:var(--muted)">Length: <span id="wordLen">?</span></div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="hint" id="mainHint">Use the right panel to reveal hints step-by-step. Hints are limited by tokens.</div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="log" id="eventLog" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <h3>Hints — Step by Step</h3>
+        <p class="hint">You get <b>3 hint tokens</b> per round. Step 1 is free. Each other hint uses 1 token and may also cost points.</p>
+
+        <div class="steps">
+          <button class="step-btn" data-step="1"><span>Step 1 — Category + Length</span><span class="tag">Free</span></button>
+          <button class="step-btn" data-step="2"><span>Step 2 — Definition</span><span class="tag">-5 pts +1 token</span></button>
+          <button class="step-btn" data-step="3"><span>Step 3 — Reveal 1 letter</span><span class="tag">-10 pts +1 token</span></button>
+          <button class="step-btn" data-step="4"><span>Step 4 — Reveal 2 letters</span><span class="tag">-18 pts +1 token</span></button>
+          <button class="step-btn" data-step="5"><span>Step 5 — Anagram</span><span class="tag">-22 pts +1 token</span></button>
+          <button class="step-btn" data-step="6"><span>Step 6 — Example sentence</span><span class="tag">-12 pts +1 token</span></button>
+        </div>
+
+        <div class="scoreRules">
+          <b>Scoring</b><br>
+          • Correct <b>letter</b>: +2 points<br>
+          • Wrong <b>letter</b>: -1 attempt<br>
+          • Wrong <b>word</b>: -1 attempt<br>
+          • Correct <b>word</b>: + (10 + 8×length) bonus<br>
+          • Extra bonus: +3 per unused attempt, +6 per unused hint token<br>
+          • Hint costs subtract points (never below 0)
+        </div>
+
+        <div style="margin-top:12px" class="hint">
+          Keyboard: <b>Enter</b> = word guess • <b>L</b> = letter guess • <b>N</b> = new word • <b>R</b> = reset round
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      Want harder skill? I can add a timer, larger word packs, difficulty tiers, or “only 1 full-word guess” mode.
+    </footer>
+  </div>
+
+  <script>
+    (function(){
+      // Words database (expandable)
+      const WORDS = [
+        {word:'APPLE',category:'Fruit',definition:'A common sweet fruit that grows on trees.',example:'She ate an apple for breakfast.'},
+        {word:'BRIDGE',category:'Structure',definition:'A structure carrying a road or path across an obstacle.',example:'They crossed the old stone bridge.'},
+        {word:'OCEAN',category:'Nature',definition:'A large body of salt water that covers most of Earth.',example:'The boat sailed across the ocean.'},
+        {word:'PYTHON',category:'Programming',definition:'A popular high-level programming language.',example:'She wrote the script in Python.'},
+        {word:'MYSTIC',category:'Adjective',definition:'Relating to mysteries or the supernatural.',example:'The forest felt mystic at dusk.'},
+        {word:'GUITAR',category:'Instrument',definition:'A stringed musical instrument.',example:'He played a tune on his guitar.'},
+        {word:'RIDDLE',category:'Puzzle',definition:'A question or statement intentionally phrased to require ingenuity.',example:'The riddle stumped them for hours.'},
+        {word:'BINARY',category:'Computing',definition:'A system using two possible states often 0 and 1.',example:'Computers store data in binary.'},
+        {word:'VOYAGE',category:'Travel',definition:'A long journey involving travel by sea or in space.',example:'Their voyage took months.'},
+        {word:'SPARK',category:'Verb/Noun',definition:'To ignite; or to initiate.',example:'The idea sparked excitement.'}
+      ];
+
+      // DOM
+      const wordDisplay = document.getElementById('wordDisplay');
+      const guessInput = document.getElementById('guessInput');
+      const guessBtn = document.getElementById('guessBtn');
+      const newBtn = document.getElementById('newBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const letterBtn = document.getElementById('letterBtn');
+      const letterInput = document.getElementById('letterInput');
+      const mainHint = document.getElementById('mainHint');
+      const eventLog = document.getElementById('eventLog');
+      const scoreEl = document.getElementById('score');
+      const streakEl = document.getElementById('streak');
+      const attemptsEl = document.getElementById('attempts');
+      const tokensEl = document.getElementById('tokens');
+      const wordLenEl = document.getElementById('wordLen');
+      const pressureBar = document.getElementById('pressureBar');
+      const stepButtons = Array.from(document.querySelectorAll('.step-btn'));
+      const toast = document.getElementById('toast');
+
+      // game state
+      let current = null;
+      let revealed = []; // chars or _
+      let score = 0;
+      let streak = 0;
+      let attempts = 5;
+      let tokens = 3; // RIGHT PANEL LIMIT
+      let usedHints = new Set();
+      let lengthRevealed = false;
+
+      function showToast(msg){
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(()=>toast.classList.remove('show'), 1100);
+      }
+
+      function log(text){
+        const el = document.createElement('div');
+        el.textContent = text;
+        eventLog.prepend(el);
+      }
+
+      function pickWord(){
+        const idx = Math.floor(Math.random()*WORDS.length);
+        return JSON.parse(JSON.stringify(WORDS[idx]));
+      }
+
+      function renderTiles(){
+        const tiles = document.createElement('div');
+        tiles.className = 'tiles';
+        for(let i=0;i<revealed.length;i++){
+          const t = document.createElement('div');
+          t.className = 'tile' + (revealed[i]==='_' ? ' hidden' : '');
+          const s = document.createElement('span');
+          s.textContent = revealed[i]==='_' ? '•' : revealed[i];
+          t.appendChild(s);
+          tiles.appendChild(t);
+        }
+        wordDisplay.innerHTML = '';
+        wordDisplay.appendChild(tiles);
+      }
+
+      function updateDisplay(){
+        renderTiles();
+        scoreEl.textContent = String(score);
+        streakEl.textContent = String(streak);
+        attemptsEl.textContent = String(attempts);
+        tokensEl.textContent = String(tokens);
+
+        // Pressure bar: full when low attempts
+        const pct = Math.max(0, Math.min(1, attempts / 5));
+        pressureBar.style.width = (pct*100) + '%';
+
+        // Keep length hidden until Step 1 is used
+        wordLenEl.textContent = lengthRevealed ? String(current.word.length) : '?';
+
+        // Disable hint buttons when used or no tokens (except step 1)
+        stepButtons.forEach(btn=>{
+          const step = parseInt(btn.getAttribute('data-step'),10);
+          const used = usedHints.has(step);
+          const needsToken = step !== 1;
+          btn.disabled = used || (needsToken && tokens<=0);
+        });
+      }
+
+      function startNew(){
+        current = pickWord();
+        revealed = Array.from(current.word).map(()=>'_');
+        usedHints.clear();
+        attempts = 5;
+        tokens = 3;
+        lengthRevealed = false;
+        mainHint.textContent = 'Use the right panel to reveal hints step-by-step. Hints are limited by tokens.';
+        eventLog.innerHTML = '';
+        log('New round started.');
+        updateDisplay();
+      }
+
+      function resetRound(){
+        if(!current) return startNew();
+        revealed = Array.from(current.word).map(()=>'_');
+        usedHints.clear();
+        attempts = 5;
+        tokens = 3;
+        lengthRevealed = false;
+        mainHint.textContent = 'Round reset. Same word — try again with a new strategy.';
+        eventLog.innerHTML='';
+        log('Round reset (same word).');
+        updateDisplay();
+      }
+
+      function revealLetters(n){
+        const unrevealedIdx = [];
+        for(let i=0;i<current.word.length;i++) if(revealed[i]==='_') unrevealedIdx.push(i);
+        for(let i=unrevealedIdx.length-1;i>0;i--){
+          const j=Math.floor(Math.random()*(i+1));
+          [unrevealedIdx[i],unrevealedIdx[j]]=[unrevealedIdx[j],unrevealedIdx[i]];
+        }
+        const take = Math.min(n, unrevealedIdx.length);
+        for(let i=0;i<take;i++){
+          const idx = unrevealedIdx[i];
+          revealed[idx]=current.word[idx];
+        }
+      }
+
+      function spendPoints(cost){
+        if(cost<=0) return;
+        score = Math.max(0, score - cost);
+      }
+
+      function useHint(step){
+        if(!current) return;
+        if(usedHints.has(step)) { showToast('Hint already used'); return; }
+
+        const costs = {1:0,2:5,3:10,4:18,5:22,6:12};
+        const cost = costs[step]||0;
+
+        // token gating
+        if(step !== 1){
+          if(tokens <= 0){ showToast('No hint tokens left'); return; }
+          tokens -= 1;
+        }
+
+        usedHints.add(step);
+        spendPoints(cost);
+
+        if(step==1){
+          lengthRevealed = true;
+          mainHint.textContent = `Category: ${current.category} • Length: ${current.word.length}`;
+        }
+        if(step==2){ mainHint.textContent = 'Definition: '+current.definition; }
+        if(step==3){ revealLetters(1); mainHint.textContent = 'Revealed 1 letter.'; }
+        if(step==4){ revealLetters(2); mainHint.textContent = 'Revealed 2 letters.'; }
+        if(step==5){
+          const an = current.word.split('').sort(()=>Math.random()-0.5).join('');
+          mainHint.textContent = 'Anagram: '+an;
+        }
+        if(step==6){ mainHint.textContent = 'Example: '+current.example; }
+
+        log(`Used hint step ${step} (-${cost} pts${step!==1?' +1 token':''}).`);
+        updateDisplay();
+      }
+
+      function checkWin(){
+        if(revealed.join('')===current.word){
+          // bonus: base + length + remaining resources
+          const base = 10 + (8 * current.word.length);
+          const attemptBonus = attempts * 3;
+          const tokenBonus = tokens * 6;
+          const total = base + attemptBonus + tokenBonus;
+
+          score += total;
+          streak += 1;
+          showToast('Correct! +' + total + ' pts');
+          log(`Correct! Word: ${current.word} (+${total} pts).`);
+          // next round
+          setTimeout(()=>startNew(), 650);
+        }
+        updateDisplay();
+      }
+
+      function checkLoss(){
+        if(attempts<=0){
+          log('Out of attempts! Word was: '+current.word);
+          showToast('Out of attempts');
+          streak = 0;
+          score = Math.max(0, score - 5);
+          setTimeout(()=>startNew(), 800);
+        }
+        updateDisplay();
+      }
+
+      // full word guess
+      function guessWord(){
+        if(!current) return;
+        const val = (guessInput.value||'').trim().toUpperCase();
+        guessInput.value='';
+        if(!val) return;
+        if(val === current.word){
+          revealed = Array.from(current.word);
+          checkWin();
+        } else {
+          attempts -= 1;
+          showToast('Wrong word');
+          log('Wrong guess: '+val+' (-1 attempt)');
+          checkLoss();
+        }
+      }
+
+      // letter guess
+      function guessLetter(){
+        if(!current) return;
+        const val = (letterInput.value||'').trim().toUpperCase();
+        letterInput.value='';
+        if(!val) return;
+
+        let found=false;
+        for(let i=0;i<current.word.length;i++){
+          if(current.word[i]===val && revealed[i]==='_'){
+            revealed[i]=val; found=true;
+          }
+        }
+
+        if(found){
+          score += 2;
+          showToast('Nice! +2');
+          log('Letter correct: '+val+' (+2 pts)');
+          checkWin();
+        } else {
+          attempts -= 1;
+          showToast('Miss');
+          log('Letter not in word: '+val+' (-1 attempt)');
+          checkLoss();
+        }
+        updateDisplay();
+      }
+
+      // events
+      guessBtn.addEventListener('click', guessWord);
+      letterBtn.addEventListener('click', guessLetter);
+      newBtn.addEventListener('click', startNew);
+      resetBtn.addEventListener('click', resetRound);
+
+      stepButtons.forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const step = parseInt(btn.getAttribute('data-step'),10);
+          useHint(step);
+        });
+      });
+
+      window.addEventListener('keydown',(e)=>{
+        if(e.key === 'Enter'){ guessWord(); }
+        if(e.key.toLowerCase() === 'l'){ guessLetter(); }
+        if(e.key.toLowerCase() === 'n'){ startNew(); }
+        if(e.key.toLowerCase() === 'r'){ resetRound(); }
+      });
+
+      // start
+      startNew();
+    })();
+  </script>
+</body>
+</html>
